@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ดูโมเดล GLB 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#4fc3b8,#0d4a4c);--ray:light-dark(#62cec3,#115659);
+  --red:#b3202c;--gold:#ffc94f;--on-gold:#3a1206}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color:#fff;
+  font:16px/1.5 Mitr,"Leelawadee UI",system-ui,sans-serif;
+  background:repeating-conic-gradient(from 0deg at 50% 56%,var(--bg) 0 7.5deg,var(--ray) 0 15deg)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;padding:10px max(5vw,16px) 12px;background:var(--red);color:#fff}
+h1{margin:0;font-size:clamp(28px,5vw,40px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+p{margin:0}
+model-viewer{width:100%;height:100%;background:none;--poster-color:transparent;--progress-bar-color:var(--red)}
+model-viewer:focus-visible{outline:3px solid var(--red);outline-offset:-6px}
+#problem{position:absolute;inset:40% 16px auto;margin:auto;max-width:420px;padding:16px 20px;text-align:center;
+  background:var(--red);color:#fff;border-radius:12px}
+#pick{position:absolute;inset:0;margin:auto;width:min(420px,calc(100% - 32px));height:200px;justify-content:center;
+  border-radius:24px;font-size:22px;outline:3px dashed var(--red);outline-offset:-14px}
+#pick:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#pick:not([hidden])~footer{display:none}
+[hidden]{display:none!important}
+footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px max(5vw,16px);background:var(--red)}
+button,label{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:0;border-radius:22px;
+  background:var(--gold);color:var(--on-gold);font:inherit;cursor:pointer}
+button:hover,label:hover{background:#ffdb87}
+button:focus-visible,label:focus-within{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=false],label{background:none;color:#fff;box-shadow:inset 0 0 0 2px var(--gold)}
+button[aria-pressed=false]:hover,label:hover{background:#8f1722}
+input{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">ดูโมเดล GLB 3D</h1>
+  <p>ลากเพื่อหมุน เลื่อนล้อเมาส์หรือจีบนิ้วเพื่อซูม วางไฟล์ .glb ลงหน้านี้เพื่อเปิด</p>
+</header>
+
+<model-viewer id="stage"
+  camera-controls disable-pan touch-action="none" interaction-prompt="none"
+  camera-orbit="0deg 78deg 112%" max-camera-orbit="auto auto 112%" min-field-of-view="10deg"
+  autoplay auto-rotate auto-rotate-delay="1500" rotation-per-second="24deg"
+  shadow-intensity="1.2" shadow-softness="0.7" exposure="1.05"></model-viewer>
+<button type="button" id="pick">วางไฟล์ .glb ที่นี่<br>หรือกดเพื่อเลือกไฟล์</button>
+<p id="problem" role="alert" hidden></p>
+
+<footer>
+  <button type="button" data-turn="0">ด้านหน้า</button>
+  <button type="button" data-turn="90">ด้านข้าง</button>
+  <button type="button" data-turn="180">ด้านหลัง</button>
+  <button type="button" id="spin" aria-pressed="true">หมุนเอง</button>
+  <label>เปิดไฟล์ .glb<input type="file" id="file" accept=".glb"></label>
+</footer>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const stage = $("stage");
+
+function spin(on) {
+  stage.autoRotate = on;
+  $("spin").setAttribute("aria-pressed", on);
+}
+
+function problem(text) {
+  $("problem").textContent = text;
+  $("problem").hidden = !text;
+}
+
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  spin(false);
+  stage.autoplay = false;
+}
+$("spin").onclick = () => spin(!stage.autoRotate);
+
+for (const button of document.querySelectorAll("[data-turn]")) {
+  button.onclick = async () => {
+    spin(false);
+    stage.resetTurntableRotation(0);
+    // Setting the same view twice is ignored, so step through the current one first.
+    stage.cameraOrbit = stage.getCameraOrbit().toString();
+    stage.fieldOfView = `${stage.getFieldOfView()}deg`;
+    await stage.updateComplete;
+    stage.fieldOfView = "auto";
+    stage.cameraOrbit = `${button.dataset.turn}deg 78deg 112%`;
+  };
+}
+
+function show(file) {
+  if (!file) return;
+  if (stage.src) URL.revokeObjectURL(stage.src);
+  $("pick").hidden = true;
+  problem("");
+  stage.src = URL.createObjectURL(file);
+  $("name").textContent = stage.alt = file.name.replace(/\.glb$/i, "");
+}
+
+$("pick").onclick = () => $("file").click();
+$("file").onchange = ({ target }) => {
+  show(target.files[0]);
+  target.value = ""; // lets the same file be picked again
+};
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", (event) => {
+  event.preventDefault();
+  show(event.dataTransfer.files[0]);
+});
+
+stage.addEventListener("load", () => problem(""));
+stage.addEventListener("error", () => problem("เปิดโมเดลนี้ไม่ได้ ไฟล์อาจเสียหรือไม่ใช่ .glb"));
+const slow = setTimeout(() => problem("โหลดตัวแสดงผล 3D ไม่สำเร็จ ลองเช็กอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่"), 15000);
+customElements.whenDefined("model-viewer").then(() => clearTimeout(slow));
+</script>
+</body>
+</html>
